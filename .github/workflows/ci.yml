@@ -56,7 +56,7 @@ jobs:
       DB_TEST_HOST: 127.0.0.1
       DB_TEST_PORT: 5435
       DB_TEST_USERNAME: biblioteca_test
-      DB_TEST_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
+      DB_TEST_PASSWORD: ${{ secrets.DB_TEST_PASSWORD || 'biblioteca_test_ci' }}
       DB_TEST_NAME: biblioteca_test_db
 
     services:
@@ -64,7 +64,7 @@ jobs:
         image: postgres:17
         env:
           POSTGRES_USER: biblioteca_test
-          POSTGRES_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
+          POSTGRES_PASSWORD: ${{ secrets.DB_TEST_PASSWORD || 'biblioteca_test_ci' }}
           POSTGRES_DB: biblioteca_test_db
         ports:
           - 5435:5432
