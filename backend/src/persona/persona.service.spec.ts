@@ -53,7 +53,7 @@ describe('PersonaService', () => {
     repo.create.mockReturnValue(persona);
     repo.save.mockResolvedValue(persona);
 
-    await expect(service.create(createDto)).resolves.toEqual({});
+    await expect(service.create(createDto)).resolves.toEqual(persona);
     expect(repo.create).toHaveBeenCalledWith(createDto);
     expect(repo.save).toHaveBeenCalledWith(persona);
   });
