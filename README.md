@@ -38,3 +38,13 @@ La API queda disponible en `http://localhost:3000` y PostgreSQL en `localhost:54
 | `DELETE` | `/persona/:id` | Eliminar una persona |
 
 El esquema SQL versionado se encuentra en `database/01_schema.sql`.
+
+## Recurso Rol
+
+| Método | Ruta | Acción |
+| --- | --- | --- |
+| `POST` | `/rol` | Crear un rol |
+| `GET` | `/rol` | Listar roles |
+| `GET` | `/rol/:id` | Consultar un rol por UUID |
+| `PATCH` | `/rol/:id` | Actualizar un rol |
+| `DELETE` | `/rol/:id` | Eliminar un rol |

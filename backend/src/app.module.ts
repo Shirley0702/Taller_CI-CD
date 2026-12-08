@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PersonaModule } from './persona/persona.module';
+import { RolModule } from './rol/rol.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PersonaModule } from './persona/persona.module';
       }),
     }),
     PersonaModule,
+    RolModule,
   ],
   controllers: [AppController],
   providers: [AppService],
