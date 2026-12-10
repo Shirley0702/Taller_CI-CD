@@ -36,7 +36,7 @@ jobs:
         run: npm run lint:ci
 
       - name: Ejecutar pruebas unitarias con cobertura
-        run: npm run test:unit -- --coverage --collectCoverageFrom=persona/persona.service.ts
+        run: npm run test:unit -- --coverage --collectCoverageFrom=persona/persona.service.ts --collectCoverageFrom=rol/rol.service.ts --collectCoverageFrom=auth/codigo.service.ts
 
       - name: Compilar backend
         run: npm run build
@@ -85,7 +85,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
 
@@ -94,3 +94,67 @@ jobs:
 
       - name: Ejecutar pruebas de integración
         run: npm run test:integration
+
+  integrar-auth:
+    name: Identidad, JWT, roles y pruebas HTTP
+    needs: validar-backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_TEST_HOST: 127.0.0.1
+      DB_TEST_PORT: 5435
+      DB_TEST_USERNAME: biblioteca_test
+      DB_TEST_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
+      DB_TEST_NAME: biblioteca_test_db
+      JWT_SECRET: ${{ secrets.JWT_TEST_SECRET }}
+      JWT_EXPIRES_SECONDS: 3600
+      OTP_PEPPER: ${{ secrets.OTP_TEST_PEPPER }}
+      MAIL_HOST: 127.0.0.1
+      MAIL_PORT: 1025
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: biblioteca_test
+          POSTGRES_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
+          POSTGRES_DB: biblioteca_test_db
+        ports:
+          - 5435:5432
+        options: >-
+          --health-cmd "pg_isready -U biblioteca_test -d biblioteca_test_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025:1025
+          - 8025:8025
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v6
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Ejecutar unitarias OTP e integración HTTP
+        run: npm run test:auth -- --coverage --collectCoverageFrom=auth/codigo.service.ts --collectCoverageFrom=auth/auth.service.ts
+
+      - name: Publicar cobertura de identidad
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-identidad
+          path: backend/coverage/
+          if-no-files-found: warn
