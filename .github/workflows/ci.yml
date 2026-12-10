@@ -62,6 +62,9 @@ jobs:
       DB_TEST_USERNAME: biblioteca_test
       DB_TEST_PASSWORD: ${{ secrets.DB_TEST_PASSWORD }}
       DB_TEST_NAME: biblioteca_test_db
+      JWT_SECRET: ${{ secrets.JWT_TEST_SECRET }}
+      JWT_EXPIRES_SECONDS: 3600
+      OTP_PEPPER: ${{ secrets.OTP_TEST_PEPPER }}
 
     services:
       postgres:
