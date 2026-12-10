@@ -8,8 +8,13 @@ export class MailService {
 
   constructor(private readonly configService: ConfigService) {
     this.transporter = nodemailer.createTransport({
-      host: this.configService.get<string>('MAIL_HOST', '127.0.0.1'),
-      port: this.configService.get<number>('MAIL_PORT', 1025),
+      host:
+        this.configService.get<string>('SMTP_HOST') ??
+        this.configService.get<string>('MAIL_HOST', '127.0.0.1'),
+      port: Number(
+        this.configService.get<string>('SMTP_PORT') ??
+          this.configService.get<number>('MAIL_PORT', 1025),
+      ),
       secure: false,
     });
   }

@@ -72,7 +72,7 @@ describe('Auth HTTP (integración con PostgreSQL)', () => {
       .useValue(mailMock)
       .compile();
 
-    app = moduleRef.createNestApplication();
+    app = moduleRef.createNestApplication({ logger: false });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -117,18 +117,64 @@ describe('Auth HTTP (integración con PostgreSQL)', () => {
     expect(await dataSource.getRepository(VerificacionUsuario).count()).toBe(1);
   });
 
-  it('AUTH02: impide login antes de verificar el correo', async () => {
+  it('AUTH02: rechaza el registro duplicado con HTTP 409', async () => {
+    await request(httpServer).post('/auth/registro').send(registro).expect(409);
+  });
+
+  it('AUTH03: revierte Persona y Usuario si falla UsuarioRol', async () => {
+    await dataSource.query(
+      `CREATE OR REPLACE FUNCTION lab04_fallar_rol() RETURNS trigger AS $$
+       BEGIN RAISE EXCEPTION 'fallo controlado para rollback'; END; $$ LANGUAGE plpgsql`,
+    );
+    await dataSource.query(
+      `CREATE TRIGGER lab04_forzar_error BEFORE INSERT ON usuario_rol
+       FOR EACH ROW EXECUTE FUNCTION lab04_fallar_rol()`,
+    );
+    try {
+      await request(httpServer)
+        .post('/auth/registro')
+        .send({
+          ...registro,
+          identificacion: 'AUTH-ROLLBACK',
+          correo: 'rollback.auth@example.com',
+          username: 'rollback.user',
+        })
+        .expect(500);
+      const filas = await dataSource.query<Array<{ total: number }>>(
+        'SELECT COUNT(*)::int AS total FROM persona WHERE identificacion=$1',
+        ['AUTH-ROLLBACK'],
+      );
+      expect(filas[0].total).toBe(0);
+    } finally {
+      await dataSource.query(
+        'DROP TRIGGER IF EXISTS lab04_forzar_error ON usuario_rol',
+      );
+      await dataSource.query('DROP FUNCTION IF EXISTS lab04_fallar_rol()');
+    }
+  });
+
+  it('AUTH04: impide login antes de verificar y permite reenviar', async () => {
     await request(httpServer)
       .post('/auth/login')
       .send({ username: registro.username, password: registro.password })
       .expect(401);
+
+    const pendiente = await request(httpServer)
+      .post('/auth/reenviar')
+      .send({ username: registro.username })
+      .expect(201);
+    const inexistente = await request(httpServer)
+      .post('/auth/reenviar')
+      .send({ username: 'cuenta.inexistente' })
+      .expect(201);
+    expect(pendiente.body).toEqual(inexistente.body);
   });
 
-  it('AUTH03: rechaza un código incorrecto y acepta el enviado', async () => {
+  it('AUTH05: rechaza un código incorrecto y acepta el enviado', async () => {
     await request(httpServer)
       .post('/auth/verificar')
       .send({ username: registro.username, codigo: '000000' })
-      .expect(401);
+      .expect(400);
 
     await request(httpServer)
       .post('/auth/verificar')
@@ -136,8 +182,11 @@ describe('Auth HTTP (integración con PostgreSQL)', () => {
       .expect(201);
   });
 
-  it('AUTH04: entrega JWT a LECTOR y aplica respuestas 401 y 403', async () => {
-    await request(httpServer).get('/persona').expect(401);
+  it('AUTH06: rechaza credenciales inválidas y entrega un JWT válido', async () => {
+    await request(httpServer)
+      .post('/auth/login')
+      .send({ username: registro.username, password: 'Incorrecta2026!' })
+      .expect(401);
 
     const login = await request(httpServer)
       .post('/auth/login')
@@ -146,14 +195,28 @@ describe('Auth HTTP (integración con PostgreSQL)', () => {
     const loginBody = login.body as { access_token: string; roles: string[] };
     tokenLector = loginBody.access_token;
 
+    expect(tokenLector.split('.')).toHaveLength(3);
     expect(loginBody.roles).toContain('LECTOR');
+  });
+
+  it('AUTH07: aplica 401 sin token y 403 al rol LECTOR', async () => {
+    await request(httpServer).get('/persona').expect(401);
+
+    await request(httpServer)
+      .get('/auth/perfil')
+      .set('Authorization', `Bearer ${tokenLector}`)
+      .expect(200);
+    await request(httpServer)
+      .get('/auth/admin/usuarios')
+      .set('Authorization', `Bearer ${tokenLector}`)
+      .expect(403);
     await request(httpServer)
       .get('/persona')
       .set('Authorization', `Bearer ${tokenLector}`)
       .expect(403);
   });
 
-  it('AUTH05: permite al ADMINISTRADOR consultar usuarios y Persona', async () => {
+  it('AUTH08: reconoce ADMINISTRADOR con el mismo JWT y autoriza 200', async () => {
     const usuario = await usuarioRepository.findOneByOrFail({
       username: registro.username,
     });
@@ -167,21 +230,13 @@ describe('Auth HTTP (integración con PostgreSQL)', () => {
       }),
     );
 
-    const login = await request(httpServer)
-      .post('/auth/login')
-      .send({ username: registro.username, password: registro.password })
-      .expect(201);
-    const loginBody = login.body as { access_token: string; roles: string[] };
-    const tokenAdmin = loginBody.access_token;
-    expect(loginBody.roles).toContain('ADMINISTRADOR');
-
     await request(httpServer)
       .get('/auth/admin/usuarios')
-      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .set('Authorization', `Bearer ${tokenLector}`)
       .expect(200);
     await request(httpServer)
       .get('/persona')
-      .set('Authorization', `Bearer ${tokenAdmin}`)
+      .set('Authorization', `Bearer ${tokenLector}`)
       .expect(200);
   });
 });

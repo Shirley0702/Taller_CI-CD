@@ -1,8 +1,8 @@
-import { IsString, Length, Matches } from 'class-validator';
+import { IsString, Matches } from 'class-validator';
 
 export class VerificarCodigoDto {
   @IsString()
-  @Length(4, 50)
+  @Matches(/^[a-zA-Z0-9._-]{4,30}$/)
   username: string;
 
   @IsString()

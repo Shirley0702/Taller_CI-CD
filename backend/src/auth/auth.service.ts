@@ -1,6 +1,6 @@
 import {
+  BadRequestException,
   ConflictException,
-  GoneException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -37,6 +37,7 @@ export class AuthService {
   ) {}
 
   async registrar(dto: RegistroDto) {
+    const { codigo, resumen } = this.codigoService.generar();
     const resultado = await this.dataSource.transaction(async (manager) => {
       const duplicado = await manager.findOne(Usuario, {
         where: { username: dto.username },
@@ -80,49 +81,90 @@ export class AuthService {
         }),
       );
 
-      const { codigo, resumen } = this.codigoService.generar();
       await manager.save(
         manager.create(VerificacionUsuario, {
           id_usuario: usuario.id_usuario,
           codigo_hash: resumen,
-          expira_en: new Date(Date.now() + 10 * 60 * 1000),
+          vence_en: new Date(Date.now() + 10 * 60 * 1000),
         }),
       );
 
-      await this.mailService.enviarCodigo(dto.correo, codigo);
       return { persona, usuario };
     });
 
+    let correoEnviado = true;
+    try {
+      await this.mailService.enviarCodigo(dto.correo, codigo);
+    } catch {
+      correoEnviado = false;
+    }
+
     return {
-      mensaje: 'Registro creado. Revisa Mailpit para verificar el correo.',
+      mensaje: correoEnviado
+        ? 'Registro creado. Revisa Mailpit para verificar el correo.'
+        : 'Registro creado. Usa /auth/reenviar para solicitar otro código.',
       id_persona: resultado.persona.id_persona,
       id_usuario: resultado.usuario.id_usuario,
       username: resultado.usuario.username,
+      correo_enviado: correoEnviado,
     };
+  }
+
+  async reenviar(username: string) {
+    const usuario = await this.usuarioRepository.findOne({
+      where: { username },
+    });
+    const respuesta = {
+      mensaje: 'Si la cuenta está pendiente, se procesará el reenvío.',
+    };
+    if (!usuario || usuario.correo_verificado) return respuesta;
+
+    const { codigo, resumen } = this.codigoService.generar();
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        VerificacionUsuario,
+        { id_usuario: usuario.id_usuario, usado: false },
+        { usado: true },
+      );
+      await manager.save(
+        manager.create(VerificacionUsuario, {
+          id_usuario: usuario.id_usuario,
+          codigo_hash: resumen,
+          vence_en: new Date(Date.now() + 10 * 60 * 1000),
+        }),
+      );
+    });
+
+    try {
+      await this.mailService.enviarCodigo(usuario.persona.correo, codigo);
+    } catch {
+      return respuesta;
+    }
+    return respuesta;
   }
 
   async verificarCodigo(dto: VerificarCodigoDto) {
     const usuario = await this.usuarioRepository.findOne({
       where: { username: dto.username },
     });
-    if (!usuario) throw new UnauthorizedException('Código inválido');
+    if (!usuario) throw new BadRequestException('Código inválido');
 
     const verificacion = await this.verificacionRepository.findOne({
       where: { id_usuario: usuario.id_usuario, usado: false },
-      order: { expira_en: 'DESC' },
+      order: { fecha_creacion: 'DESC' },
     });
-    if (!verificacion) throw new UnauthorizedException('Código inválido');
-    if (verificacion.expira_en.getTime() < Date.now()) {
-      throw new GoneException('El código de verificación expiró');
+    if (!verificacion) throw new BadRequestException('Código inválido');
+    if (verificacion.vence_en.getTime() < Date.now()) {
+      throw new BadRequestException('El código de verificación expiró');
     }
     if (verificacion.intentos >= 5) {
-      throw new UnauthorizedException('Se agotaron los intentos permitidos');
+      throw new BadRequestException('Se agotaron los intentos permitidos');
     }
 
     if (!this.codigoService.validar(dto.codigo, verificacion.codigo_hash)) {
       verificacion.intentos += 1;
       await this.verificacionRepository.save(verificacion);
-      throw new UnauthorizedException('Código inválido');
+      throw new BadRequestException('Código inválido');
     }
 
     await this.dataSource.transaction(async (manager) => {

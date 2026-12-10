@@ -21,7 +21,8 @@
     "test:integration": "jest --runInBand --runTestsByPath src/persona/persona.integration.spec.ts src/auth/auth.http.integration.spec.ts",
     "test:auth": "jest --runInBand --runTestsByPath src/auth/codigo.service.spec.ts src/auth/auth.http.integration.spec.ts",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:e2e:lab04": "jest --runInBand --runTestsByPath src/auth/auth.http.integration.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -31,6 +32,7 @@
     "@nestjs/mapped-types": "2.1.0",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.1",
+    "@nestjs/throttler": "^6.8.0",
     "@nestjs/typeorm": "11.0.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "0.5.1",

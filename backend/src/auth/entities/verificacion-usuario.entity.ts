@@ -22,12 +22,15 @@ export class VerificacionUsuario {
   @Column({ length: 64 })
   codigo_hash: string;
 
-  @Column({ type: 'timestamp' })
-  expira_en: Date;
+  @Column({ type: 'timestamptz' })
+  vence_en: Date;
 
   @Column({ default: 0 })
   intentos: number;
 
   @Column({ default: false })
   usado: boolean;
+
+  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
+  fecha_creacion: Date;
 }
