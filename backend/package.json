@@ -18,11 +18,12 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:unit": "jest --runInBand --testPathIgnorePatterns=integration.spec.ts",
+    "test:unit:rol": "jest --runInBand --runTestsByPath src/rol/rol.service.spec.ts",
     "test:integration": "jest --runInBand --runTestsByPath src/persona/persona.integration.spec.ts src/auth/auth.http.integration.spec.ts",
     "test:auth": "jest --runInBand --runTestsByPath src/auth/codigo.service.spec.ts src/auth/auth.http.integration.spec.ts",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "test:e2e:lab04": "jest --runInBand --runTestsByPath src/auth/auth.http.integration.spec.ts"
+    "test:e2e:lab04": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config test/jest-lab04.json --runInBand"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
