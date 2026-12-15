@@ -14,7 +14,7 @@ export class Persona {
   @Column({ length: 20, unique: true })
   identificacion: string;
 
-  @Column({ length: 150 })
+  @Column({ length: 150, unique: true })
   correo: string;
 
   @Column({ type: 'varchar', length: 20, nullable: true })

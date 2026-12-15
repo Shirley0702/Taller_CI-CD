@@ -1,6 +1,9 @@
+import { config } from 'dotenv';
 import { DataSource, Repository } from 'typeorm';
 import { Persona } from './entities/persona.entity';
 import { PersonaService } from './persona.service';
+
+config({ path: '../.env', quiet: true });
 
 describe('PersonaService (integración con PostgreSQL)', () => {
   let dataSource: DataSource;
@@ -26,7 +29,7 @@ describe('PersonaService (integración con PostgreSQL)', () => {
   });
 
   afterEach(async () => {
-    await repository.clear();
+    if (repository) await repository.clear();
   });
 
   afterAll(async () => {
